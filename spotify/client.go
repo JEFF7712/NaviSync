@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/extism/go-pdk"
+	"github.com/navidrome/navidrome/plugins/pdk/go/host"
 )
 
 type Client struct {
@@ -21,6 +21,23 @@ func NewClient(refreshToken, clientID, clientSecret string) *Client {
 		ClientID:     clientID,
 		ClientSecret: clientSecret,
 	}
+}
+
+func (c *Client) get(url string) (*host.HTTPResponse, error) {
+	resp, err := host.HTTPSend(host.HTTPRequest{
+		Headers: map[string]string{
+			"Authorization": "Bearer " + c.AccessToken,
+		},
+		Method: "GET",
+		URL:    url,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("empty HTTP response")
+	}
+	return resp, nil
 }
 
 // Simplified structs for Spotify API response
@@ -75,19 +92,19 @@ func (c *Client) GetPlaylists() ([]Playlist, error) {
 	nextURL := "https://api.spotify.com/v1/me/playlists?limit=50"
 
 	for nextURL != "" {
-		req := pdk.NewHTTPRequest(pdk.MethodGet, nextURL)
-		req.SetHeader("Authorization", "Bearer "+c.AccessToken)
-
-		res := req.Send()
-		if res.Status() == 429 {
+		res, err := c.get(nextURL)
+		if err != nil {
+			return nil, err
+		}
+		if res.StatusCode == 429 {
 			return nil, fmt.Errorf("spotify rate limit (429) hit, please wait before trying again")
 		}
-		if res.Status() != 200 {
-			return nil, fmt.Errorf("failed to get playlists: status %d, body: %s", res.Status(), string(res.Body()))
+		if res.StatusCode != 200 {
+			return nil, fmt.Errorf("failed to get playlists: status %d, body: %s", res.StatusCode, string(res.Body))
 		}
 
 		var response PlaylistsResponse
-		if err := json.Unmarshal(res.Body(), &response); err != nil {
+		if err := json.Unmarshal(res.Body, &response); err != nil {
 			return nil, err
 		}
 
@@ -104,19 +121,19 @@ func (c *Client) GetPlaylistTracks(playlistID string) ([]Track, error) {
 	nextURL := fmt.Sprintf("https://api.spotify.com/v1/playlists/%s/tracks?limit=100", playlistID)
 
 	for nextURL != "" {
-		req := pdk.NewHTTPRequest(pdk.MethodGet, nextURL)
-		req.SetHeader("Authorization", "Bearer "+c.AccessToken)
-
-		res := req.Send()
-		if res.Status() == 429 {
+		res, err := c.get(nextURL)
+		if err != nil {
+			return nil, err
+		}
+		if res.StatusCode == 429 {
 			return nil, fmt.Errorf("spotify rate limit (429) hit, please wait before trying again")
 		}
-		if res.Status() != 200 {
-			return nil, fmt.Errorf("failed to get tracks for playlist %s: status %d, body: %s", playlistID, res.Status(), string(res.Body()))
+		if res.StatusCode != 200 {
+			return nil, fmt.Errorf("failed to get tracks for playlist %s: status %d, body: %s", playlistID, res.StatusCode, string(res.Body))
 		}
 
 		var response PlaylistTracksResponse
-		if err := json.Unmarshal(res.Body(), &response); err != nil {
+		if err := json.Unmarshal(res.Body, &response); err != nil {
 			return nil, err
 		}
 
@@ -147,25 +164,33 @@ func (c *Client) RefreshToken() (string, error) {
 	}
 
 	tokenURL := "https://accounts.spotify.com/api/token"
-	req := pdk.NewHTTPRequest(pdk.MethodPost, tokenURL)
-
 	auth := base64.StdEncoding.EncodeToString([]byte(c.ClientID + ":" + c.ClientSecret))
-	req.SetHeader("Authorization", "Basic "+auth)
-	req.SetHeader("Content-Type", "application/x-www-form-urlencoded")
-
 	body := fmt.Sprintf("grant_type=refresh_token&refresh_token=%s", c.RefreshTok)
-	req.SetBody([]byte(body))
 
-	res := req.Send()
-	if res.Status() == 429 {
+	res, err := host.HTTPSend(host.HTTPRequest{
+		Body: []byte(body),
+		Headers: map[string]string{
+			"Authorization": "Basic " + auth,
+			"Content-Type":  "application/x-www-form-urlencoded",
+		},
+		Method: "POST",
+		URL:    tokenURL,
+	})
+	if err != nil {
+		return "", err
+	}
+	if res == nil {
+		return "", fmt.Errorf("empty HTTP response")
+	}
+	if res.StatusCode == 429 {
 		return "", fmt.Errorf("spotify rate limit (429) on token refresh, please wait")
 	}
-	if res.Status() != 200 {
-		return "", fmt.Errorf("failed to refresh token: status %d, body: %s", res.Status(), string(res.Body()))
+	if res.StatusCode != 200 {
+		return "", fmt.Errorf("failed to refresh token: status %d, body: %s", res.StatusCode, string(res.Body))
 	}
 
 	var response TokenResponse
-	if err := json.Unmarshal(res.Body(), &response); err != nil {
+	if err := json.Unmarshal(res.Body, &response); err != nil {
 		return "", err
 	}
 
