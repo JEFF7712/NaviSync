@@ -74,7 +74,7 @@ type PlaylistTracksResponse struct {
 			Album struct {
 				Name string `json:"name"`
 			} `json:"album"`
-		} `json:"track"`
+		} `json:"item"`
 	} `json:"items"`
 	Next string `json:"next"`
 }
@@ -118,7 +118,7 @@ func (c *Client) GetPlaylists() ([]Playlist, error) {
 // GetPlaylistTracks fetches tracks from a playlist with pagination.
 func (c *Client) GetPlaylistTracks(playlistID string) ([]Track, error) {
 	var allTracks []Track
-	nextURL := fmt.Sprintf("https://api.spotify.com/v1/playlists/%s/tracks?limit=100", playlistID)
+	nextURL := fmt.Sprintf("https://api.spotify.com/v1/playlists/%s/items?limit=100", playlistID)
 
 	for nextURL != "" {
 		res, err := c.get(nextURL)
