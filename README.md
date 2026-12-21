@@ -22,7 +22,7 @@ NaviSync is a native Navidrome plugin that periodically fetches your Spotify pla
 
 1. Go to [Spotify Developer Dashboard](https://developer.spotify.com/dashboard/)
 2. Create a new app
-3. Add redirect URI: `http://localhost:8888/callback` (for the token helper script)
+3. Add redirect URI: `https://127.0.0.1:8888/callback` (for the token helper script)
 4. Save your **Client ID** and **Client Secret**
 
 ### 3. Get a Refresh Token
